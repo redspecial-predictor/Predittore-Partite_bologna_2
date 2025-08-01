@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Predittore Partite Bologna</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; max-width: 480px; margin: auto; }
+  label { display: block; margin-top: 12px; }
+  select, input { width: 100%; padding: 8px; margin-top: 4px; }
+  button { margin-top: 20px; padding: 10px 15px; font-size: 16px; }
+  #result { margin-top: 20px; padding: 15px; background: #f0f0f0; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<h1>Predittore Partite Bologna FC</h1>
+
+<label for="opponent">Avversario</label>
+<select id="opponent"></select>
+
+<label for="europaLeague">Europa League il giovedì precedente?</label>
+<select id="europaLeague">
+  <option value="no">No</option>
+  <option value="yes">Sì</option>
+</select>
+
+<label for="coppaItalia">Coppa Italia in settimana?</label>
+<select id="coppaItalia">
+  <option value="no">No</option>
+  <option value="yes">Sì</option>
+</select>
+
+<button id="predictBtn">Prevedi Orario</button>
+
+<div id="result"></div>
+
+<script>
+const teams = {
+  "Milan": {bigMatch: true, lowTier: false},
+  "Inter": {bigMatch: true, lowTier: false},
+  "Juventus": {bigMatch: true, lowTier: false},
+  "Napoli": {bigMatch: true, lowTier: false},
+  "Lazio": {bigMatch: true, lowTier: false},
+  "Roma": {bigMatch: true, lowTier: false},
+  "Atalanta": {bigMatch: true, lowTier: false},
+  "Fiorentina": {bigMatch: false, lowTier: false},
+  "Torino": {bigMatch: false, lowTier: false},
+  "Sassuolo": {bigMatch: false, lowTier: false},
+  "Empoli": {bigMatch: false, lowTier: false},
+  "Spezia": {bigMatch: false, lowTier: true},
+  "Cremonese": {bigMatch: false, lowTier: true},
+  "Lecce": {bigMatch: false, lowTier: false},
+  "Monza": {bigMatch: false, lowTier: false},
+  "Udinese": {bigMatch: false, lowTier: false},
+  "Salernitana": {bigMatch: false, lowTier: true},
+  "Verona": {bigMatch: false, lowTier: false},
+};
+
+const opponentSelect = document.getElementById("opponent");
+const resultDiv = document.getElementById("result");
+
+// Popola select avversari
+for (const team in teams) {
+  const opt = document.createElement("option");
+  opt.value = team;
+  opt.textContent = team;
+  opponentSelect.appendChild(opt);
+}
+
+// Funzione predittore semplice
+function predictMatch() {
+  const opponent = opponentSelect.value;
+  const europa = document.getElementById("europaLeague").value === "yes";
+  const coppa = document.getElementById("coppaItalia").value === "yes";
+  const teamData = teams[opponent];
+  
+  // Regole semplici di esempio:
+  // Se c'è Europa League giovedì => partita domenica 18:00
+  // Se c'è Coppa in settimana => partita lunedì 20:45
+  // Se big match => domenica 20:45
+  // Se fascia bassa => sabato 15:00
+  // Altrimenti domenica 15:00
+  
+  let day = "Domenica";
+  let time = "15:00";
+  let reason = "";
+
+  if (europa) {
+    day = "Domenica";
+    time = "18:00";
+    reason = "Partita dopo Europa League di giovedì";
+  } else if (coppa) {
+    day = "Lunedì";
+    time = "20:45";
+    reason = "Partita post Coppa Italia in settimana";
+  } else if (teamData.bigMatch) {
+    day = "Domenica";
+    time = "20:45";
+    reason = "Big match contro squadra top";
+  } else if (teamData.lowTier) {
+    day = "Sabato";
+    time = "15:00";
+    reason = "Avversario di fascia bassa";
+  } else {
+    day = "Domenica";
+    time = "15:00";
+    reason = "Partita standard";
+  }
+
+  resultDiv.innerHTML = `
+    <h2>Previsione partita</h2>
+    <p><strong>Avversario:</strong> ${opponent}</p>
+    <p><strong>Giorno previsto:</strong> ${day}</p>
+    <p><strong>Orario previsto:</strong> ${time}</p>
+    <p><em>Motivo: ${reason}</em></p>
+    <button id="addCal">➕ Aggiungi a Google Calendar</button>
+  `;
+
+  // Aggiungi evento Google Calendar
+  document.getElementById("addCal").onclick = () => {
+    // Crea data fittizia per esempio: prossima domenica o sabato o lunedì
+    const today = new Date();
+    let eventDate = new Date(today);
+
+    // Calcola differenza giorni per prossimo giorno previsto
+    const daysMap = { "Sabato": 6, "Domenica": 0, "Lunedì": 1 };
+    const todayDay = today.getDay(); // 0 = domenica
+    let targetDay = daysMap[day];
+    let diffDays = targetDay - todayDay;
+    if (diffDays <= 0) diffDays += 7; // prossimo giorno della settimana
+    eventDate.setDate(today.getDate() + diffDays);
+
+    // Aggiusta ora
+    const [hour, min] = time.split(":");
+    eventDate.setHours(parseInt(hour), parseInt(min));
+
+    // Formatto ISO per Google Calendar
+    const startISO = eventDate.toISOString().replace(/-|:|\.\d{3}/g,"");
+    const endDate = new Date(eventDate.getTime() + 2*60*60*1000); // partita durata 2h
+    const endISO = endDate.toISOString().replace(/-|:|\.\d{3}/g,"");
+
+    const title = `Bologna FC vs ${opponent}`;
+    const details = `Previsione orario: ${day} ${time}. ${reason}`;
+    const calendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${startISO}/${endISO}&details=${encodeURIComponent(details)}`;
+
+    window.open(calendarUrl, "_blank");
+  }
+}
+
+document.getElementById("predictBtn").onclick = predictMatch;
+</script>
+
+</body>
+</html>
